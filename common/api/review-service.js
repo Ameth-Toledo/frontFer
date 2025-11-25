@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:7000/api';
+const API_BASE_URL = 'http://localhost:8081/api';
 import APIClient from './api-client.js';
 import authService from '../../services/auth-service.js';
 

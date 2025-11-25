@@ -18,7 +18,7 @@ class ReviewAdmin {
     async loadReviews() {
         try {
          
-            const productsResult = await fetch('http://54.152.16.222:7000/api/products');
+            const productsResult = await fetch('http://54.152.16.222:8081/api/products');
             if (!productsResult.ok) {
                 throw new Error('Error al cargar productos');
             }

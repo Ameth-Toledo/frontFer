@@ -1,7 +1,7 @@
 
 class APIClient {
     constructor() {
-        this.baseURL = 'http://54.152.16.222:7000';
+        this.baseURL = 'http://54.152.16.222:8081';
         this.token = localStorage.getItem('authToken');
     }
 

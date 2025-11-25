@@ -2,7 +2,7 @@ import orderService from '../common/api/order-service.js';
 import authService from '../services/auth-service.js';
 import cartService from '../common/api/cart-service.js';
 
-const API_BASE_URL = 'http://54.152.16.222:7000/api';
+const API_BASE_URL = 'http://54.152.16.222:8081/api';
 const DEFAULT_IMAGE = '../images/productosmiel';
 
 window.toggleOrderMenu = function (button) {

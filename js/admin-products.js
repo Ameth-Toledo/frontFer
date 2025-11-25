@@ -1,6 +1,6 @@
 // js/admin-products.js - VERSIÓN FINAL
 let currentProductId = null;
-const API_BASE_URL = 'http://54.152.16.222:7000/api';
+const API_BASE_URL = 'http://54.152.16.222:8081/api';
 
 
 const productService = {
