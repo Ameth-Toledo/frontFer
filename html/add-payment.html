@@ -60,10 +60,18 @@
                             <input type="text" id="cardCVV" placeholder="CVV" maxlength="4" required>
                         </div>
                     </div>
+
+                    <!-- ✅ NUEVO: Campo para tipo de tarjeta -->
+                    <div class="form-group">
+                        <select id="cardType" required style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px;">
+                            <option value="">Tipo de tarjeta</option>
+                            <option value="CREDITO">Crédito</option>
+                            <option value="DEBITO">Débito</option>
+                        </select>
+                    </div>
                 </form>
 
                 <div class="checkout-footer">
-                   
                     <button class="btn-proceed" id="btnAddCard">AGREGAR MÉTODO DE PAGO</button>
                 </div>
             </div>

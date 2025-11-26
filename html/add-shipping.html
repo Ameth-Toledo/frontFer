@@ -33,8 +33,24 @@
 
                 <form class="payment-form" id="shippingForm">
                     <div class="form-group">
-                        <label>Calle y Número</label>
-                        <input type="text" id="shippingStreet" placeholder="Ej: Av. Siempre Viva 123" required>
+                        <label>Nombre del Destinatario</label>
+                        <input type="text" id="shippingName" placeholder="Ej: Juan Pérez" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Calle</label>
+                        <input type="text" id="shippingStreet" placeholder="Ej: Av. Siempre Viva" required>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Número Exterior</label>
+                            <input type="text" id="shippingNumExt" placeholder="Ej: 123" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Número Interior (opcional)</label>
+                            <input type="text" id="shippingNumInt" placeholder="Ej: Depto 5">
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -59,9 +75,14 @@
                             <input type="text" id="shippingZip" placeholder="Ej: 29000" maxlength="5" required>
                         </div>
                         <div class="form-group">
-                            <label>Teléfono</label>
-                            <input type="text" id="shippingPhone" placeholder="10 dígitos" maxlength="10">
+                            <label>Teléfono de Contacto</label>
+                            <input type="text" id="shippingPhone" placeholder="10 dígitos" maxlength="10" required>
                         </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Referencias (opcional)</label>
+                        <textarea id="shippingReferences" placeholder="Ej: Casa azul con portón blanco" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-family: inherit; resize: vertical; min-height: 60px;"></textarea>
                     </div>
                 </form>
 

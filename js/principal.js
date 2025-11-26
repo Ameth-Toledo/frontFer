@@ -105,9 +105,10 @@ class ShoppingCart {
         }
     }
 
-    async removeFromCart(cartItemId) {
+    // ✅ CORREGIDO: Ahora usa productId
+    async removeFromCart(productId) {
         try {
-            const result = await cartService.removeFromCart(cartItemId);
+            const result = await cartService.removeFromCart(productId);
             if (result.success) {
                 await this.loadCart();
                 showNotification('Producto eliminado');
@@ -132,123 +133,121 @@ class ShoppingCart {
     }
 
     async loadCart() {
-    if (!authService.isAuthenticated()) {
-        this.items = [];
-        this.renderCart();
-        return;
-    }
-
-    try {
-        console.log('🛒 Cargando carrito...');
-        const result = await cartService.getCartItems();
-        console.log('📦 Resultado completo del carrito:', result);
-
-        if (result.success) {
-            console.log('🔍 Estructura de result.data:', result.data);
-            
-            // Verificar cada item del carrito
-            if (result.data && result.data.length > 0) {
-                console.log('🎯 Items del carrito recibidos:');
-                result.data.forEach((item, index) => {
-                    console.log(`   ${index + 1}.`, item);
-                });
-            }
-
-            this.items = await Promise.all(
-                result.data.map(async (item) => {
-                    const prodId = item.id_producto || item.ID_Producto || item.idProducto || item.productoId;
-                    const detalleId = item.ID_Detalle || item.id_detalle || item.idDetalle || item.detalleId;
-                    const cantidad = item.cantidad || item.quantity || 1;
-
-                    console.log(`🔍 Procesando item - Producto ID: ${prodId}, Detalle ID: ${detalleId}, Cantidad: ${cantidad}`);
-
-                    // Obtener información del producto
-                    let productData = {};
-                    let imgSrc = DEFAULT_IMAGE;
-                    
-                    if (prodId) {
-                        try {
-                            const productResult = await productService.getProductById(prodId);
-                            console.log(`📦 Resultado producto ${prodId}:`, productResult);
-                            
-                            if (productResult.success && productResult.data) {
-                                productData = productResult.data;
-                                imgSrc = productData.imagen_base64 || productData.imagen || DEFAULT_IMAGE;
-                            }
-                        } catch (error) {
-                            console.error(`❌ Error obteniendo producto ${prodId}:`, error);
-                        }
-                    }
-
-                    const cartItem = {
-                        cartItemId: detalleId,
-                        productId: prodId,
-                        name: productData.nombre || item.nombre || 'Producto',
-                        price: parseFloat(productData.precio || item.precio || 0),
-                        image: imgSrc,
-                        quantity: cantidad
-                    };
-
-                    console.log(`✅ Item procesado:`, cartItem);
-                    return cartItem;
-                })
-            );
-
-            console.log('🎯 Items finales del carrito:', this.items);
+        if (!authService.isAuthenticated()) {
+            this.items = [];
             this.renderCart();
-            this.updateCartCount();
-        } else {
-            console.log('❌ No hay items en el carrito');
+            return;
+        }
+
+        try {
+            console.log('🛒 Cargando carrito...');
+            const result = await cartService.getCartItems();
+            console.log('📦 Resultado completo del carrito:', result);
+
+            if (result.success) {
+                console.log('🔍 Estructura de result.data:', result.data);
+                
+                if (result.data && result.data.length > 0) {
+                    console.log('🎯 Items del carrito recibidos:');
+                    result.data.forEach((item, index) => {
+                        console.log(`   ${index + 1}.`, item);
+                    });
+                }
+
+                this.items = await Promise.all(
+                    result.data.map(async (item) => {
+                        const prodId = item.id_producto || item.ID_Producto || item.idProducto || item.productoId;
+                        const detalleId = item.ID_Detalle || item.id_detalle || item.idDetalle || item.detalleId;
+                        const cantidad = item.cantidad || item.quantity || 1;
+
+                        console.log(`🔍 Procesando item - Producto ID: ${prodId}, Detalle ID: ${detalleId}, Cantidad: ${cantidad}`);
+
+                        let productData = {};
+                        let imgSrc = DEFAULT_IMAGE;
+                        
+                        if (prodId) {
+                            try {
+                                const productResult = await productService.getProductById(prodId);
+                                console.log(`📦 Resultado producto ${prodId}:`, productResult);
+                                
+                                if (productResult.success && productResult.data) {
+                                    productData = productResult.data;
+                                    imgSrc = productData.imagen_base64 || productData.imagen || DEFAULT_IMAGE;
+                                }
+                            } catch (error) {
+                                console.error(`❌ Error obteniendo producto ${prodId}:`, error);
+                            }
+                        }
+
+                        const cartItem = {
+                            cartItemId: detalleId,
+                            productId: prodId,
+                            name: productData.nombre || item.nombre || 'Producto',
+                            price: parseFloat(productData.precio || item.precio || 0),
+                            image: imgSrc,
+                            quantity: cantidad
+                        };
+
+                        console.log(`✅ Item procesado:`, cartItem);
+                        return cartItem;
+                    })
+                );
+
+                console.log('🎯 Items finales del carrito:', this.items);
+                this.renderCart();
+                this.updateCartCount();
+            } else {
+                console.log('❌ No hay items en el carrito');
+                this.items = [];
+                this.renderCart();
+            }
+        } catch (error) {
+            console.error('💥 Error loading cart:', error);
             this.items = [];
             this.renderCart();
         }
-    } catch (error) {
-        console.error('💥 Error loading cart:', error);
-        this.items = [];
-        this.renderCart();
     }
-}
 
     renderCart() {
-    if (!this.cartItemsContainer) return;
+        if (!this.cartItemsContainer) return;
 
-    console.log('🎨 Renderizando carrito con items:', this.items);
+        console.log('🎨 Renderizando carrito con items:', this.items);
 
-    if (this.items.length === 0) {
-        console.log('🛒 Carrito vacío, mostrando mensaje');
-        this.cartItemsContainer.innerHTML = `
-            <div class="cart-empty">
-                <div class="cart-empty-icon">🛒</div>
-                <p>Tu carrito está vacío</p>
-            </div>`;
-    } else {
-        console.log(`🎨 Renderizando ${this.items.length} items del carrito`);
-        
-        this.cartItemsContainer.innerHTML = this.items.map(item => {
-            console.log(`🎨 Renderizando item:`, item);
+        if (this.items.length === 0) {
+            console.log('🛒 Carrito vacío, mostrando mensaje');
+            this.cartItemsContainer.innerHTML = `
+                <div class="cart-empty">
+                    <div class="cart-empty-icon">🛒</div>
+                    <p>Tu carrito está vacío</p>
+                </div>`;
+        } else {
+            console.log(`🎨 Renderizando ${this.items.length} items del carrito`);
             
-            return `
-                <div class="cart-item">
-                    <img src="${item.image}" alt="${item.name}" class="cart-item-image" onerror="this.src='${DEFAULT_IMAGE}'">
-                    <div class="cart-item-info">
-                        <h4 class="cart-item-name">${item.name}</h4>
-                        <p class="cart-item-price">$${item.price.toFixed(2)}</p>
-                        <div class="cart-item-quantity">
-                            <button class="qty-btn minus" data-product-id="${item.productId}" data-quantity="${item.quantity}">−</button>
-                            <span class="qty-value">${item.quantity}</span>
-                            <button class="qty-btn plus" data-product-id="${item.productId}" data-quantity="${item.quantity}">+</button>
+            this.cartItemsContainer.innerHTML = this.items.map(item => {
+                console.log(`🎨 Renderizando item:`, item);
+                
+                return `
+                    <div class="cart-item">
+                        <img src="${item.image}" alt="${item.name}" class="cart-item-image" onerror="this.src='${DEFAULT_IMAGE}'">
+                        <div class="cart-item-info">
+                            <h4 class="cart-item-name">${item.name}</h4>
+                            <p class="cart-item-price">$${item.price.toFixed(2)}</p>
+                            <div class="cart-item-quantity">
+                                <button class="qty-btn minus" data-product-id="${item.productId}" data-quantity="${item.quantity}">−</button>
+                                <span class="qty-value">${item.quantity}</span>
+                                <button class="qty-btn plus" data-product-id="${item.productId}" data-quantity="${item.quantity}">+</button>
+                            </div>
                         </div>
+                        <button class="cart-item-remove" data-product-id="${item.productId}" title="Eliminar">✕</button>
                     </div>
-                    <button class="cart-item-remove" data-cart-id="${item.cartItemId}" title="Eliminar">✕</button>
-                </div>
-            `;
-        }).join('');
+                `;
+            }).join('');
 
-        console.log('✅ HTML del carrito generado');
-        this.attachCartEventListeners();
+            console.log('✅ HTML del carrito generado');
+            this.attachCartEventListeners();
+        }
+        this.updateTotal();
     }
-    this.updateTotal();
-}
 
     attachCartEventListeners() {
         this.cartItemsContainer.querySelectorAll('.qty-btn').forEach(btn => {
@@ -258,9 +257,8 @@ class ShoppingCart {
                 const isPlus = e.target.classList.contains('plus');
 
                 if (!isPlus && qty <= 1) {
-                    const cartItem = e.target.closest('.cart-item');
-                    const removeId = parseInt(cartItem.querySelector('.cart-item-remove').dataset.cartId);
-                    if (confirm('¿Eliminar?')) this.removeFromCart(removeId);
+                    // ✅ CORREGIDO: Usa productId directamente
+                    if (confirm('¿Eliminar?')) this.removeFromCart(id);
                 } else {
                     this.updateQuantity(id, isPlus ? qty + 1 : qty - 1);
                 }
@@ -269,7 +267,8 @@ class ShoppingCart {
 
         this.cartItemsContainer.querySelectorAll('.cart-item-remove').forEach(btn => {
             btn.addEventListener('click', (e) => {
-                const id = parseInt(e.target.dataset.cartId);
+                // ✅ CORREGIDO: Usa productId en lugar de cartId
+                const id = parseInt(e.target.dataset.productId);
                 if (confirm('¿Eliminar?')) this.removeFromCart(id);
             });
         });
@@ -291,13 +290,12 @@ class ShoppingCart {
 
     proceedToCheckout() {
         if (this.items.length > 0) {
-            window.location.href = '../MielMaya_Frontend-main/html/checkout.html';
+            window.location.href = '../html/checkout.html';
         } else {
             alert('Tu carrito está vacío');
         }
     }
 }
-
 
 async function loadAllProducts() {
     const productsGrid = document.querySelector('.products-grid');
@@ -450,7 +448,6 @@ async function loadReviews() {
     }).join('');
 }
 
-// Clase UserSidebar para manejar el sidebar de usuario en index.html
 class UserSidebar {
     constructor() {
         this.init();
@@ -488,7 +485,7 @@ class UserSidebar {
         if (userData) {
             const userName = document.getElementById('userName');
             if (userName) {
-                userName.textContent = (userData.nombre || userData.Nombre_Completo || 'Usuario').toUpperCase();
+                userName.textContent = (userData.nombreCompleto || userData.nombre_completo || userData.nombre || 'Usuario').toUpperCase();
             }
         }
     }
@@ -541,7 +538,6 @@ class UserSidebar {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-    // Inicializar UserSidebar SIEMPRE (para usuarios autenticados y no autenticados)
     window.userSidebar = new UserSidebar();
 
     if (authService.isAuthenticated()) {

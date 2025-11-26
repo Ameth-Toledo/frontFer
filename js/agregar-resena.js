@@ -163,9 +163,9 @@ class ReviewManager {
                     star.classList.remove('active');
                 });
 
-                setTimeout(() => {
+                /*setTimeout(() => {
                     window.location.href = './my-reviews.html';
-                }, 2000);
+                }, 2000);*/
             } else {
                 this.showNotification(result.error || 'Error al publicar reseña', 'error');
             }

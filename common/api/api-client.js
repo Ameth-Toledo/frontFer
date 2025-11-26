@@ -1,7 +1,8 @@
+import environment from '../../environment/environment.js';
 
 class APIClient {
     constructor() {
-        this.baseURL = 'http://54.152.16.222:8081';
+        this.baseURL = environment.apiUrl;
         this.token = localStorage.getItem('authToken');
     }
 
@@ -12,9 +13,9 @@ class APIClient {
         }
         const url = `${this.baseURL}${fixedEndpoint}`;
 
-        console.log(' API Call:', url, options.method || 'POST');
+        console.log('🌐 API Call:', url, options.method || 'GET');
         if (options.body) {
-            console.log('Request Body:', options.body);
+            console.log('📤 Request Body:', options.body);
         }
 
         const config = {
@@ -31,7 +32,7 @@ class APIClient {
 
         try {
             const response = await fetch(url, config);
-            console.log(' Response Status:', response.status);
+            console.log('📡 Response Status:', response.status);
 
             if (response.status === 204) {
                 return { success: true };
@@ -46,7 +47,7 @@ class APIClient {
                 data = text;
             }
 
-            console.log(' Response Data:', data);
+            console.log('📦 Response Data:', data);
 
             if (!response.ok) {
                 throw new Error(
@@ -62,7 +63,7 @@ class APIClient {
             };
 
         } catch (error) {
-            console.error(' API Error:', error);
+            console.error('❌ API Error:', error);
             return {
                 success: false,
                 error: error.message
@@ -84,6 +85,13 @@ class APIClient {
     async put(endpoint, body) {
         return this.request(endpoint, {
             method: 'PUT',
+            body: JSON.stringify(body)
+        });
+    }
+
+    async patch(endpoint, body) {
+        return this.request(endpoint, {
+            method: 'PATCH',
             body: JSON.stringify(body)
         });
     }

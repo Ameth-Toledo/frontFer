@@ -1,5 +1,6 @@
-// sales-analytics.js
-const API_BASE_URL = 'http://54.152.16.222:8081/api';
+import environment from '../environment/environment.js';
+import apiClient from '../common/api/api-client.js';
+import authService from '../services/auth-service.js';
 
 class SalesAnalytics {
     constructor() {
@@ -10,19 +11,55 @@ class SalesAnalytics {
     }
 
     async init() {
+        console.log('📊 Inicializando análisis de ventas...');
+
+        if (!authService.isAuthenticated()) {
+            alert('Debes iniciar sesión');
+            window.location.href = '../html/login.html';
+            return;
+        }
+
+        if (!authService.isAdmin()) {
+            alert('No tienes permisos de administrador');
+            window.location.href = '../index.html';
+            return;
+        }
+
         await this.loadSalesData();
     }
 
     async loadSalesData() {
         try {
-            const response = await fetch(`${API_BASE_URL}/products/top-selling`);
+            console.log('📊 Cargando datos de ventas...');
 
-            if (!response.ok) {
-                throw new Error('Error al cargar datos de ventas');
+            // ✅ RUTA CORRECTA del backend
+            const response = await apiClient.get('/api/analytics/ventas');
+
+            console.log('📊 Respuesta completa:', response);
+
+            if (!response || !response.data) {
+                throw new Error('No se recibieron datos del servidor');
             }
 
-            this.salesData = await response.json();
-            console.log('📊 Datos de ventas cargados:', this.salesData);
+            // ✅ Estructura del backend: response.data.data.detallePorProducto
+            let salesArray = [];
+            
+            if (response.data && response.data.detallePorProducto) {
+                salesArray = response.data.detallePorProducto;
+            } else if (response.data && Array.isArray(response.data)) {
+                salesArray = response.data;
+            }
+
+            console.log('📊 Datos de ventas procesados:', salesArray);
+
+            // ✅ Mapear a estructura esperada por el frontend
+            this.salesData = salesArray.map(item => ({
+                nombre: item.productoNombre || item.nombre_producto || item.nombre,
+                cantidadVendida: item.cantidadVendida || item.total_cantidad || 0,
+                ganancias: parseFloat(item.gananciaTotal || item.total_ganancia || 0)
+            }));
+
+            console.log('✅ Datos mapeados:', this.salesData);
 
             if (this.salesData.length === 0) {
                 this.showEmptyState();
@@ -63,6 +100,9 @@ class SalesAnalytics {
 
         // Gráfica de Cantidad
         const ctxQuantity = document.getElementById('quantityChart').getContext('2d');
+        if (this.quantityChart) {
+            this.quantityChart.destroy();
+        }
         this.quantityChart = new Chart(ctxQuantity, {
             type: 'bar',
             data: {
@@ -131,6 +171,9 @@ class SalesAnalytics {
 
         // Gráfica de Ganancias
         const ctxRevenue = document.getElementById('revenueChart').getContext('2d');
+        if (this.revenueChart) {
+            this.revenueChart.destroy();
+        }
         this.revenueChart = new Chart(ctxRevenue, {
             type: 'bar',
             data: {
@@ -239,7 +282,10 @@ class SalesAnalytics {
         `;
 
         // Ocultar gráficas si no hay datos
-        document.querySelector('.charts-section').style.display = 'none';
+        const chartsSection = document.querySelector('.charts-container');
+        if (chartsSection) {
+            chartsSection.style.display = 'none';
+        }
     }
 
     showError(message) {

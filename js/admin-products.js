@@ -1,26 +1,32 @@
-// js/admin-products.js - VERSIÓN FINAL
-let currentProductId = null;
-const API_BASE_URL = 'http://54.152.16.222:8081/api';
+import environment from "../environment/environment.js";
+import authService from '../services/auth-service.js';
 
+let currentProductId = null;
+const API_BASE_URL = `${environment.apiUrl}/api`;  
 
 const productService = {
     async getAllProducts() {
         try {
-            const response = await fetch(`${API_BASE_URL}/products`);
+            console.log('📡 Solicitando productos a:', `${API_BASE_URL}/productos`);
+            const response = await fetch(`${API_BASE_URL}/productos`);
             const data = await response.json();
+            console.log('📦 Productos recibidos:', data);
             return { success: response.ok, data };
         } catch (error) {
-            console.error('Error cargando productos:', error);
+            console.error('❌ Error cargando productos:', error);
             return { success: false, error: 'Error de conexión' };
         }
     },
 
     async getProductById(id) {
         try {
-            const response = await fetch(`${API_BASE_URL}/products/${id}`);
+            console.log('🔍 Obteniendo producto ID:', id);
+            const response = await fetch(`${API_BASE_URL}/productos/${id}`);
             const data = await response.json();
+            console.log('📦 Producto obtenido:', data);
             return { success: response.ok, data };
         } catch (error) {
+            console.error('❌ Error obteniendo producto:', error);
             return { success: false, error: 'Error de conexión' };
         }
     },
@@ -32,18 +38,20 @@ const productService = {
                 descripcion: productData.descripcion,
                 precio: productData.precio,
                 stock: productData.cantidad,
-                imagen: productData.imagen
+                imagenUrl: productData.imagen  // ✅ Cambiado de 'imagen' a 'imagenUrl'
             };
 
-            const response = await fetch(`${API_BASE_URL}/products`, {
+            console.log('➕ Creando producto:', backendData);
+            const response = await fetch(`${API_BASE_URL}/productos`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(backendData)
             });
             const data = await response.json();
+            console.log('✅ Producto creado:', data);
             return { success: response.ok, data };
         } catch (error) {
-            console.error('Error creando producto:', error);
+            console.error('❌ Error creando producto:', error);
             return { success: false, error: 'Error de conexión' };
         }
     },
@@ -58,38 +66,44 @@ const productService = {
                 imagen: productData.imagen_base64 || productData.imagen
             };
 
-            const response = await fetch(`${API_BASE_URL}/products/${id}`, {
+            console.log('✏️ Actualizando producto ID:', id, backendData);
+            const response = await fetch(`${API_BASE_URL}/productos/${id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(backendData)
             });
 
-            // El backend retorna 204 (sin contenido) cuando actualiza exitosamente
             if (response.status === 204) {
+                console.log('✅ Producto actualizado (204)');
                 return { success: true };
             }
 
             const data = await response.json();
+            console.log('✅ Producto actualizado:', data);
             return { success: response.ok, data };
         } catch (error) {
+            console.error('❌ Error actualizando producto:', error);
             return { success: false, error: 'Error de conexión' };
         }
     },
 
     async deleteProduct(id) {
         try {
-            const response = await fetch(`${API_BASE_URL}/products/${id}`, {
+            console.log('🗑️ Eliminando producto ID:', id);
+            const response = await fetch(`${API_BASE_URL}/productos/${id}`, {
                 method: 'DELETE'
             });
 
-            // El backend retorna 204 (sin contenido) cuando elimina exitosamente
             if (response.status === 204) {
+                console.log('✅ Producto eliminado (204)');
                 return { success: true };
             }
 
             const data = await response.json();
+            console.log('✅ Producto eliminado:', data);
             return { success: response.ok, data };
         } catch (error) {
+            console.error('❌ Error eliminando producto:', error);
             return { success: false, error: 'Error de conexión' };
         }
     }
@@ -98,22 +112,35 @@ const productService = {
 
 async function loadProducts() {
     const productsGrid = document.querySelector('.products-grid');
-    if (!productsGrid) return;
+    if (!productsGrid) {
+        console.error('❌ No se encontró .products-grid');
+        return;
+    }
+
+    productsGrid.innerHTML = '<p style="text-align: center;">Cargando productos...</p>';
 
     try {
         const result = await productService.getAllProducts();
 
-        if (result.success && result.data && Array.isArray(result.data)) {
-            if (result.data.length > 0) {
-                productsGrid.innerHTML = result.data.map(product => {
-                    const id = product.idProducto || product.ID_Producto || product.id_producto;
-                    const imagen = product.imagen && product.imagen.trim() !== '' ? product.imagen : '/images/productosmiel';
+        if (result.success && result.data) {
+            let products = Array.isArray(result.data) ? result.data : [];
+            
+            console.log('📦 Total productos:', products.length);
+
+            if (products.length > 0) {
+                productsGrid.innerHTML = products.map(product => {
+                    const id = product.idProducto || product.ID_Producto || product.id_producto || product.id;
+                    const imagen = product.imagen && product.imagen.trim() !== '' 
+                        ? product.imagen 
+                        : '../images/productosmiel.jpg';
                     const stock = product.stock !== undefined ? product.stock : (product.Stock || 0);
 
                     return `
                         <div class="product-card">
                             <div class="product-image">
-                                <img src="${imagen}" alt="${product.nombre}" onerror="this.src='/images/productosmiel'">
+                                <img src="${imagen}" 
+                                     alt="${product.nombre}" 
+                                     onerror="this.src='../images/productosmiel.jpg'">
                             </div>
                             <h3 class="product-name">${product.nombre}</h3>
                             <p class="product-price">$${product.precio ? Number(product.precio).toFixed(2) : '0.00'}</p>
@@ -126,17 +153,23 @@ async function loadProducts() {
                 document.querySelectorAll('.btn-edit-product').forEach(btn => {
                     btn.addEventListener('click', (e) => {
                         currentProductId = e.target.dataset.id;
+                        console.log('✏️ Editando producto ID:', currentProductId);
                         openEditModal(currentProductId);
                     });
                 });
+                
+                console.log('✅ Productos cargados correctamente');
             } else {
                 productsGrid.innerHTML = '<p>No se encontraron productos en la base de datos.</p>';
+                console.log('⚠️ No hay productos para mostrar');
             }
         } else {
             productsGrid.innerHTML = '<p>Error al obtener los datos de productos.</p>';
+            console.error('❌ Error en la respuesta:', result);
         }
     } catch (error) {
-        console.error('Error loading products:', error);
+        console.error('❌ Error crítico loading products:', error);
+        productsGrid.innerHTML = '<p>Error crítico al cargar productos.</p>';
         showNotification('Error crítico al cargar productos', 'error');
     }
 }
@@ -155,17 +188,19 @@ async function openEditModal(productId) {
 
         if (result.success && result.data) {
             const product = result.data;
+            const imagenUrl = product.imagenUrl || product.imagen_url || product.imagen || '';
 
             document.getElementById('editProductName').value = product.nombre || '';
             document.getElementById('editProductPrice').value = product.precio || '';
             document.getElementById('editProductQuantity').value = product.stock !== undefined ? product.stock : (product.Stock || 0);
             document.getElementById('editProductDescription').value = product.descripcion || '';
-            document.getElementById('editProductImageUrl').value = product.imagen || '';
+            document.getElementById('editProductImageUrl').value = imagenUrl;
             document.getElementById('editStockCount').textContent = product.stock !== undefined ? product.stock : (product.Stock || '0');
 
+            console.log('✅ Modal de edición abierto con producto:', product);
         }
     } catch (error) {
-        console.error('Error al cargar producto:', error);
+        console.error('❌ Error al cargar producto:', error);
         showNotification('Error al cargar detalles del producto', 'error');
         window.closeEditModal();
     }
@@ -183,6 +218,7 @@ window.closeAddModal = function () {
         const stockCount = document.getElementById('stockCount');
         if (stockCount) stockCount.textContent = '0';
 
+        console.log('🚪 Modal de agregar cerrado');
     }
 }
 
@@ -192,6 +228,7 @@ window.closeEditModal = function () {
         modal.classList.remove('active');
         document.body.style.overflow = '';
         currentProductId = null;
+        console.log('🚪 Modal de edición cerrado');
     }
 }
 
@@ -212,6 +249,7 @@ window.deleteProduct = async function () {
             showNotification(result.error || 'Error al eliminar producto', 'error');
         }
     } catch (error) {
+        console.error('❌ Error al eliminar:', error);
         showNotification('Error de conexión', 'error');
     }
 }
@@ -229,16 +267,10 @@ window.openAddModal = function () {
         const stockCount = document.getElementById('stockCount');
         if (stockCount) stockCount.textContent = '0';
 
-        console.log(' Modal de agregar producto abierto correctamente');
+        console.log('✅ Modal de agregar producto abierto correctamente');
     } else {
-        console.error(' No se encontró el modal con id: addProductModal');
+        console.error('❌ No se encontró el modal con id: addProductModal');
     }
-}
-
-function previewImageAdd(event) {
-}
-
-function previewImageEdit(event) {
 }
 
 async function handleAddProduct(e) {
@@ -251,6 +283,8 @@ async function handleAddProduct(e) {
         descripcion: document.getElementById('addProductDescription').value,
         imagen: document.getElementById('addProductImageUrl').value
     };
+
+    console.log('📤 Datos del producto a crear:', productData);
 
     if (!productData.imagen) {
         showNotification('Por favor ingresa la URL de la imagen del producto', 'error');
@@ -271,6 +305,7 @@ async function handleAddProduct(e) {
             showNotification(result.error || 'Error al agregar producto', 'error');
         }
     } catch (error) {
+        console.error('❌ Error al agregar:', error);
         showNotification('Error de conexión', 'error');
     }
 }
@@ -286,6 +321,7 @@ async function handleEditProduct(e) {
         imagen: document.getElementById('editProductImageUrl').value
     };
 
+    console.log('📤 Datos del producto a actualizar:', productData);
     await updateProductInternal(productData);
 }
 
@@ -301,6 +337,7 @@ async function updateProductInternal(productData) {
             showNotification(result.error || 'Error al actualizar producto', 'error');
         }
     } catch (error) {
+        console.error('❌ Error al actualizar:', error);
         showNotification('Error de conexión', 'error');
     }
 }
@@ -308,19 +345,55 @@ async function updateProductInternal(productData) {
 
 
 document.addEventListener('DOMContentLoaded', async () => {
-    console.log(' admin-products.js cargado correctamente');
+    console.log('✅ admin-products.js cargado correctamente');
+    console.log('🌐 API_BASE_URL:', API_BASE_URL);
 
-    if (!authService.isAuthenticated()) {
+    // 🔍 VERIFICACIÓN DE AUTENTICACIÓN CON LOGS
+    console.log('🔍 Verificando autenticación...');
+    const isAuth = authService.isAuthenticated();
+    console.log('🔍 ¿Está autenticado?', isAuth);
+    
+    if (!isAuth) {
+        console.log('❌ No autenticado - Redirigiendo a login');
         alert('Debes iniciar sesión como administrador');
         window.location.href = '../html/login.html';
         return;
     }
 
+    const isAdmin = authService.isAdmin();
+    console.log('🔍 ¿Es admin?', isAdmin);
+    
+    if (!isAdmin) {
+        console.log('❌ No es admin - Redirigiendo a index');
+        alert('No tienes permisos de administrador');
+        window.location.href = '../index.html';
+        return;
+    }
+
+    console.log('✅ Usuario admin verificado - Cargando productos');
     await loadProducts();
 
+    // 🔘 CONFIGURAR BOTÓN DE AÑADIR PRODUCTO
     const btnAdd = document.getElementById('btnAddProducts');
+    console.log('🔍 Buscando botón con ID: btnAddProducts');
+    console.log('🔍 Botón encontrado:', btnAdd);
+    
     if (btnAdd) {
-        btnAdd.addEventListener('click', window.openAddModal);
+        console.log('✅ Agregando evento click al botón');
+        btnAdd.addEventListener('click', () => {
+            console.log('🔘 Click detectado en btnAddProducts');
+            window.openAddModal();
+        });
+    } else {
+        console.error('❌ No se encontró el botón con ID: btnAddProducts');
+        const allButtons = document.querySelectorAll('button');
+        console.log('🔍 Botones disponibles en la página:', 
+            Array.from(allButtons).map(b => ({
+                id: b.id,
+                class: b.className,
+                text: b.textContent.trim().substring(0, 50)
+            }))
+        );
     }
 
     setupEventListeners();
@@ -344,11 +417,13 @@ function setupEventListeners() {
     const addForm = document.getElementById('addProductForm');
     if (addForm) {
         addForm.addEventListener('submit', handleAddProduct);
+        console.log('✅ Event listener agregado a addProductForm');
     }
 
     const editForm = document.getElementById('editProductForm');
     if (editForm) {
         editForm.addEventListener('submit', handleEditProduct);
+        console.log('✅ Event listener agregado a editProductForm');
     }
 }
 
@@ -386,19 +461,6 @@ function showNotification(message, type = 'success') {
     }, 3000);
 }
 
-const authService = {
-    isAuthenticated() {
-        const userData = localStorage.getItem('usuario');
-        if (!userData) return false;
-
-        try {
-            const user = JSON.parse(userData);
-            return user.rol && user.rol.toUpperCase() === 'ADMIN';
-        } catch {
-            return false;
-        }
-    }
-};
 window.redirectToReviews = function () {
     window.location.href = '../html/administrar-resenas.html';
 };

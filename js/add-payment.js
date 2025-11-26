@@ -1,22 +1,18 @@
-// js/add-payment.js - CORREGIDO CON DETECCIÓN DE FLUJO
 import paymentService from '../common/api/payment-service.js';
 import authService from '../services/auth-service.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     console.log("✅ Script add-payment.js cargado correctamente");
 
-    // 1. Verificar autenticación
     if (!authService.isAuthenticated()) {
         alert('Debes iniciar sesión');
         window.location.href = '../html/login.html';
         return;
     }
 
-    // 2. Cargar funciones visuales
     loadCartTotal();
     setupCardFormatting();
 
-    // 3. Configurar el botón
     const btnAddCard = document.getElementById('btnAddCard');
 
     if (!btnAddCard) {
@@ -30,27 +26,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const form = document.getElementById('paymentForm');
 
-        // Validación HTML básica
         if (!form.checkValidity()) {
             showNotification('Por favor completa todos los campos requeridos', 'error');
             form.reportValidity();
             return;
         }
 
-        // Obtener valores limpios
         const cardNumber = document.getElementById('cardNumber').value.replace(/\s/g, '');
         const cardMonth = document.getElementById('cardMonth').value;
         const cardCVV = document.getElementById('cardCVV').value;
         const cardName = document.getElementById('cardName').value;
+        const cardType = document.getElementById('cardType').value;
 
         console.log('📋 Datos capturados:', {
             cardNumber: cardNumber.replace(/\d(?=\d{4})/g, '*'),
             cardMonth,
             cardCVV: '***',
-            cardName
+            cardName,
+            cardType
         });
 
-        // Validaciones Lógicas
+        if (!cardType) {
+            showNotification('Por favor selecciona el tipo de tarjeta', 'error');
+            return;
+        }
+
         if (!validateCardNumber(cardNumber)) {
             showNotification('Número de tarjeta inválido (debe tener entre 13 y 19 dígitos)', 'error');
             return;
@@ -66,7 +66,6 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Efecto de carga
         const originalText = btnAddCard.textContent;
         btnAddCard.textContent = 'GUARDANDO...';
         btnAddCard.disabled = true;
@@ -80,15 +79,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 num_tarjeta: cardNumber,
                 fecha_expiracion: cardMonth,
                 CVV: cardCVV,
-                tipo: 'Tarjeta de Crédito', // Default type
-                detalles: `Termina en ${cardNumber.slice(-4)}` // Default details
+                tipo: cardType
             });
 
             console.log('📥 Respuesta del servidor:', result);
 
             if (result.success) {
                 showNotification('Tarjeta guardada exitosamente', 'success');
-
                 form.reset();
 
                 setTimeout(() => {
@@ -114,8 +111,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-// --- FUNCIONES AUXILIARES ---
-
 function loadCartTotal() {
     const total = localStorage.getItem('cartTotal') || '0.00';
     const totalElement = document.getElementById('addPaymentTotal');
@@ -125,15 +120,13 @@ function loadCartTotal() {
 }
 
 function setupCardFormatting() {
-    // Formateo Número Tarjeta (espacios cada 4)
     const cardNumber = document.getElementById('cardNumber');
     cardNumber?.addEventListener('input', (e) => {
         let value = e.target.value.replace(/\s/g, '').replace(/\D/g, '');
         value = value.replace(/(\d{4})/g, '$1 ').trim();
-        e.target.value = value.substring(0, 19); // 16 dígitos + 3 espacios
+        e.target.value = value.substring(0, 19);
     });
 
-    // Formateo Fecha (MM/AA)
     const cardMonth = document.getElementById('cardMonth');
     cardMonth?.addEventListener('input', (e) => {
         let value = e.target.value.replace(/\D/g, '');
@@ -143,22 +136,18 @@ function setupCardFormatting() {
         e.target.value = value;
     });
 
-    // Solo números en CVV
     const cardCVV = document.getElementById('cardCVV');
     cardCVV?.addEventListener('input', (e) => {
         e.target.value = e.target.value.replace(/\D/g, '');
     });
 
-    // Solo letras en nombre
     const cardName = document.getElementById('cardName');
     cardName?.addEventListener('input', (e) => {
         e.target.value = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, '');
     });
 }
 
-// ✅ VALIDACIÓN SIMPLIFICADA (Solo longitud)
 function validateCardNumber(cardNumber) {
-    // Validar que tenga entre 13 y 19 dígitos
     if (!/^\d{13,19}$/.test(cardNumber)) {
         console.log('❌ Tarjeta rechazada por longitud:', cardNumber.length, 'dígitos');
         return false;
@@ -168,9 +157,7 @@ function validateCardNumber(cardNumber) {
     return true;
 }
 
-// ✅ Validar fecha de expiración
 function validateExpiration(expiration) {
-    // Formato esperado: MM/AA
     const match = expiration.match(/^(\d{2})\/(\d{2})$/);
     if (!match) {
         console.log('❌ Formato de fecha inválido');
@@ -178,15 +165,13 @@ function validateExpiration(expiration) {
     }
 
     const month = parseInt(match[1]);
-    const year = parseInt('20' + match[2]); // Convertir AA a 20AA
+    const year = parseInt('20' + match[2]);
 
-    // Validar mes (01-12)
     if (month < 1 || month > 12) {
         console.log('❌ Mes inválido:', month);
         return false;
     }
 
-    // Validar que no esté vencida
     const now = new Date();
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth() + 1;
@@ -201,7 +186,6 @@ function validateExpiration(expiration) {
 }
 
 function showNotification(message, type = 'info') {
-    // Remover notificación existente
     const existing = document.querySelector('.notification-toast');
     if (existing) existing.remove();
 

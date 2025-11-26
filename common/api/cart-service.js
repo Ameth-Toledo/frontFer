@@ -4,37 +4,56 @@ class CartService {
     async getCartItems() {
         try {
             const userString = localStorage.getItem('usuario');
-            let userId = 3; 
+            let userId = null;
 
             if (userString) {
                 const user = JSON.parse(userString);
-                userId = user.idUsuario || user.id_usuario || user.ID_Usuario || user.id || 3;
+                userId = user.id || user.idUsuario || user.id_usuario || user.ID_Usuario;
+                console.log('👤 Usuario ID extraído:', userId);
+            }
+
+            if (!userId) {
+                console.warn('⚠️ No hay usuario autenticado');
+                return { success: true, data: [] };
             }
 
             console.log(`🛒 Consultando carrito para Usuario ID: ${userId}`);
             
-            const response = await apiClient.get(`/api/cart/items?idUsuario=${userId}`);
+            const response = await apiClient.get(`/api/carritos/usuario/${userId}`);
             
-            console.log('📦 Respuesta completa de getCartItems:', response);
-            console.log('🔍 Tipo de response:', typeof response);
-            console.log('🔍 Es array?:', Array.isArray(response));
+            console.log('📦 Respuesta COMPLETA de getCartItems:', response);
+            console.log('📦 response.data:', response.data);
             
-            // CORRECCIÓN: Asegurar que siempre devolvemos un array
             let items = [];
             
-            if (Array.isArray(response)) {
-                items = response;
-            } else if (response && Array.isArray(response.data)) {
-                items = response.data;
-            } else if (response && response.data) {
-                // Si response.data existe pero no es array, lo convertimos
-                items = [response.data];
-            } else if (response) {
-                // Si response es un objeto, lo convertimos a array
-                items = [response];
+            // ✅ CORRECCIÓN: Si response.data es un objeto con items
+            if (response && response.data) {
+                if (Array.isArray(response.data)) {
+                    items = response.data;
+                    console.log('✅ Items desde response.data (array)');
+                } else if (Array.isArray(response.data.items)) {
+                    items = response.data.items;
+                    console.log('✅ Items desde response.data.items (array)');
+                } else if (Array.isArray(response.data.data)) {
+                    items = response.data.data;
+                    console.log('✅ Items desde response.data.data (array)');
+                } else {
+                    console.log('⚠️ response.data no es array, estructura:', response.data);
+                    console.log('⚠️ Keys disponibles:', Object.keys(response.data));
+                    // Si tiene items dentro
+                    if (response.data.items) {
+                        items = response.data.items;
+                    }
+                }
             }
             
-            console.log('✅ Items procesados:', items);
+            console.log('📊 Items procesados del carrito:', items);
+            console.log('📊 Cantidad de items:', items.length);
+            
+            if (items.length > 0) {
+                console.log('🔍 Estructura del primer item:', items[0]);
+                console.log('🔍 Keys del primer item:', Object.keys(items[0]));
+            }
             
             return { 
                 success: true, 
@@ -46,7 +65,7 @@ class CartService {
             return { 
                 success: false, 
                 error: error.message,
-                data: [] // Siempre devolver array vacío en caso de error
+                data: []
             };
         }
     }
@@ -54,58 +73,93 @@ class CartService {
     async addToCart(productId, quantity = 1) {
         try {
             const userString = localStorage.getItem('usuario');
-            let userId = 3; 
+            let userId = null;
 
             if (userString) {
                 const user = JSON.parse(userString);
-                userId = user.idUsuario || user.id_usuario || user.id || 3;
+                userId = user.id || user.idUsuario || user.id_usuario || user.ID_Usuario;
+                console.log('👤 [addToCart] Usuario ID extraído:', userId);
             }
 
-            console.log(`🛒 Agregando al carrito. User: ${userId}, Prod: ${productId}, Cant: ${quantity}`);
+            if (!userId) {
+                console.error('❌ [addToCart] No hay usuario autenticado');
+                throw new Error('Debes iniciar sesión');
+            }
+
+            console.log(`🛒 [addToCart] User: ${userId}, Producto: ${productId}, Cantidad: ${quantity}`);
             
+            // ✅ CORRECCIÓN: Cambiar idProducto por productoId
             const requestBody = {
-                idUsuario: parseInt(userId),
-                idProducto: parseInt(productId),
+                productoId: parseInt(productId),
                 cantidad: parseInt(quantity)
             };
             
-            await apiClient.post('/api/cart/items', requestBody);
+            console.log('📤 [addToCart] Request body:', JSON.stringify(requestBody, null, 2));
             
-            console.log('Agregado con éxito');
-            return { success: true };
+            const response = await apiClient.post(`/api/carritos/usuario/${userId}/items`, requestBody);
+            
+            console.log('✅ [addToCart] Respuesta exitosa:', response);
+            return { success: true, data: response };
         } catch (error) {
-            console.error('Error en addToCart:', error);
+            console.error('❌ [addToCart] Error completo:', error);
             return { success: false, error: error.message };
         }
     }
 
-    async removeFromCart(detalleId) {
+    async removeFromCart(productoId) {
         try {
-            console.log('Eliminando detalle ID:', detalleId);
-            
-            // Asegurar que sea número
-            if(!detalleId || isNaN(detalleId)) throw new Error("ID inválido");
+            const userString = localStorage.getItem('usuario');
+            let userId = null;
 
-            await apiClient.delete(`/api/cart/items/${detalleId}`);
-            console.log('Eliminado con éxito');
+            if (userString) {
+                const user = JSON.parse(userString);
+                userId = user.id || user.idUsuario || user.id_usuario || user.ID_Usuario;
+            }
+
+            if (!userId) {
+                throw new Error('Debes iniciar sesión');
+            }
+
+            console.log('🗑️ [removeFromCart] Eliminando producto ID:', productoId, 'del usuario:', userId);
+            
+            if (!productoId || isNaN(productoId)) {
+                throw new Error("ID inválido");
+            }
+
+            const response = await apiClient.delete(`/api/carritos/usuario/${userId}/items/${productoId}`);
+            console.log('✅ [removeFromCart] Eliminado con éxito:', response);
             return { success: true };
         } catch (error) {
-            console.error(' Error en removeFromCart:', error);
+            console.error('❌ [removeFromCart] Error:', error);
             return { success: false, error: error.message };
         }
     }
 
-  async updateCartItem(productId, newQuantity, currentQuantity) {
+    async updateCartItem(productId, newQuantity, currentQuantity) {
         try {
-            const difference = newQuantity - currentQuantity;
-            
-            if (difference === 0) return { success: true };
+            const userString = localStorage.getItem('usuario');
+            let userId = null;
 
-            console.log(`Actualizando: Actual=${currentQuantity}, Nuevo=${newQuantity}, Dif=${difference}`);
+            if (userString) {
+                const user = JSON.parse(userString);
+                userId = user.id || user.idUsuario || user.id_usuario || user.ID_Usuario;
+            }
 
-            return await this.addToCart(productId, difference);
+            if (!userId) {
+                throw new Error('Debes iniciar sesión');
+            }
+
+            console.log(`♻️ [updateCartItem] Usuario: ${userId}, Producto: ${productId}, Nuevo=${newQuantity}`);
+
+            const requestBody = {
+                cantidad: parseInt(newQuantity)
+            };
+
+            const response = await apiClient.put(`/api/carritos/usuario/${userId}/items/${productId}`, requestBody);
+            console.log('✅ [updateCartItem] Actualizado con éxito:', response);
+            return { success: true, data: response };
         } catch (error) {
-            console.error('Error en updateCartItem:', error);
+            console.error('❌ [updateCartItem] Error:', error);
             return { success: false, error: error.message };
         }
     }
@@ -113,17 +167,24 @@ class CartService {
     async clearCart() {
         try {
             const userString = localStorage.getItem('usuario');
-            let userId = 3;
+            let userId = null;
+
             if (userString) {
                 const user = JSON.parse(userString);
-                userId = user.idUsuario || user.id || 3;
+                userId = user.id || user.idUsuario || user.id_usuario || user.ID_Usuario;
             }
 
-            console.log('Vaciando carrito de usuario:', userId);
-            await apiClient.delete(`/api/cart/clear?idUsuario=${userId}`);
+            if (!userId) {
+                throw new Error('Debes iniciar sesión');
+            }
+
+            console.log('🗑️ [clearCart] Vaciando carrito de usuario:', userId);
+            
+            const response = await apiClient.delete(`/api/carritos/usuario/${userId}`);
+            console.log('✅ [clearCart] Carrito vaciado:', response);
             return { success: true };
         } catch (error) {
-            console.error('Error en clearCart:', error);
+            console.error('❌ [clearCart] Error:', error);
             return { success: false, error: error.message };
         }
     }

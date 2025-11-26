@@ -1,4 +1,3 @@
-// js/signin.js
 import authService from '../services/auth-service.js';
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -6,7 +5,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const toggleButton = document.getElementById('toggleButton');
     const toggleButton2 = document.getElementById('toggleButton2');
 
-    // Toggle password visibility
     toggleButton?.addEventListener('click', function() {
         const passwordInput = document.getElementById('password');
         const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
@@ -19,7 +17,6 @@ document.addEventListener('DOMContentLoaded', function() {
         confirmInput.setAttribute('type', type);
     });
 
-    // Handle registration
     registerForm.addEventListener('submit', async function(e) {
         e.preventDefault();
 
@@ -29,7 +26,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const password = document.getElementById('password').value;
         const confirmPassword = document.getElementById('confirm-password').value;
 
-        // Validaciones
         if (!nombre) {
             showNotification('Por favor ingrese su nombre completo', 'error');
             return;
@@ -37,6 +33,17 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (!correo) {
             showNotification('Por favor ingrese su correo', 'error');
+            return;
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(correo)) {
+            showNotification('Por favor ingrese un correo válido', 'error');
+            return;
+        }
+
+        if (!password) {
+            showNotification('Por favor ingrese una contraseña', 'error');
             return;
         }
 
@@ -50,7 +57,6 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        // Mostrar loading
         const btnEntrar = registerForm.querySelector('.btn-entrar');
         const originalText = btnEntrar.textContent;
         btnEntrar.textContent = 'CREANDO CUENTA...';
@@ -61,17 +67,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 nombre,
                 correo,
                 contrasenia: password,
-                celular,
-                ID_Rol: 1 
+                celular
             });
 
             if (result.success) {
                 showNotification('¡Cuenta creada exitosamente! Redirigiendo...', 'success');
-                
-                // Limpiar formulario
                 registerForm.reset();
-                
-                // Redirigir al login después de 2 segundos
                 setTimeout(() => {
                     window.location.href = '../html/login.html';
                 }, 2000);
@@ -90,7 +91,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 function showNotification(message, type = 'info') {
-    // Crear el contenedor de notificación
     const notification = document.createElement('div');
     notification.className = 'notification';
     notification.style.cssText = `
@@ -115,13 +115,11 @@ function showNotification(message, type = 'info') {
     notification.textContent = message;
     document.body.appendChild(notification);
 
-    // Animación de entrada
     setTimeout(() => {
         notification.style.opacity = '1';
         notification.style.transform = 'translateX(0)';
     }, 10);
 
-    // Animación de salida y eliminación
     setTimeout(() => {
         notification.style.opacity = '0';
         notification.style.transform = 'translateX(100%)';

@@ -1,12 +1,21 @@
+import environment from '../environment/environment.js';
 import authService from '../services/auth-service.js';
+import orderService from '../common/api/order-service.js';
 
-const API_BASE_URL = 'http://54.152.16.222:8081/api';
 const DEFAULT_IMAGE = '../images/productosmiel';
 
 document.addEventListener('DOMContentLoaded', async () => {
+    console.log('✅ admin-shipments.js cargado');
+
     if (!authService.isAuthenticated()) {
         alert('Debes iniciar sesión como admin');
         window.location.href = '../html/login.html';
+        return;
+    }
+
+    if (!authService.isAdmin()) {
+        alert('No tienes permisos de administrador');
+        window.location.href = '../index.html';
         return;
     }
 
@@ -30,21 +39,20 @@ async function loadOrders() {
     const container = document.getElementById('shipmentsList');
 
     try {
-        const response = await fetch(`${API_BASE_URL}/orders`);
+        console.log('📦 Cargando todos los pedidos...');
+        const result = await orderService.getAllOrders();
 
-        if (!response.ok) throw new Error('Error al conectar con API');
+        console.log('📦 Resultado de pedidos:', result);
 
-        const orders = await response.json();
-
-        if (!orders || orders.length === 0) {
+        if (!result.success || !result.data || result.data.length === 0) {
             container.innerHTML = '<p style="text-align:center; padding:20px;">No hay pedidos.</p>';
             return;
         }
 
-        renderOrders(orders);
+        renderOrders(result.data);
         filterShipments('pending');
     } catch (error) {
-        console.error(error);
+        console.error('❌ Error cargando pedidos:', error);
         container.innerHTML = '<p style="color:red; text-align:center;">Error al cargar datos.</p>';
     }
 }
@@ -53,34 +61,49 @@ function renderOrders(orders) {
     const container = document.getElementById('shipmentsList');
     container.innerHTML = '';
 
+    console.log('🎨 Renderizando', orders.length, 'pedidos');
+
     orders.forEach(order => {
-        const orderId = order.idPedido || order.numeroPedido;
+        const orderId = order.idPedido || order.id_pedido || order.ID_Pedido || order.id;
+        const metodoPagoId = order.idMetodoPago || order.id_metodo_pago || order.metodoPagoId;
+        const direccionId = order.idDireccion || order.id_direccion || order.direccionId;
+        const usuarioId = order.idUsuario || order.id_usuario || order.usuarioId;
+
+        console.log('🔍 Pedido:', {orderId, metodoPagoId, direccionId, usuarioId});
 
         let statusClass = 'pending';
         let nextStatus = '';
-        const estadoDB = order.estado ? order.estado.toUpperCase() : 'CREADO';
+        
+        // ✅ CORRECCIÓN: Convertir a minúsculas para comparar
+        const estadoDB = order.estado ? order.estado.toLowerCase() : 'pendiente';
 
-        if (estadoDB === 'CREADO' || estadoDB === 'PENDING') {
+        // ✅ Estados válidos del backend: pendiente, procesando, enviado, entregado, cancelado
+        if (estadoDB === 'pendiente') {
             statusClass = 'pending';
-            nextStatus = 'ENVIADO';
-        } else if (estadoDB === 'ENVIADO' || estadoDB === 'SHIPPED') {
+            nextStatus = 'enviado'; // ✅ minúscula
+        } else if (estadoDB === 'procesando') {
+            statusClass = 'pending';
+            nextStatus = 'enviado'; // ✅ minúscula
+        } else if (estadoDB === 'enviado') {
             statusClass = 'shipped';
-            nextStatus = 'ENTREGADO';
-        } else if (estadoDB === 'ENTREGADO' || estadoDB === 'DELIVERED') {
+            nextStatus = 'entregado'; // ✅ minúscula
+        } else if (estadoDB === 'entregado') {
             statusClass = 'delivered';
+        } else if (estadoDB === 'cancelado') {
+            statusClass = 'delivered'; // O podrías crear una clase 'cancelled'
         }
 
         let actionHtml = '';
         if (statusClass === 'pending') {
             actionHtml = `<button 
                 class="btn-update" 
-                onclick="updateOrderStatus(${orderId}, '${nextStatus}')">
+                onclick="window.updateOrderStatus(${orderId}, 'enviado')">
                 MARCAR ENVIADO
             </button>`;
         } else if (statusClass === 'shipped') {
             actionHtml = `<button 
                 class="btn-update" 
-                onclick="updateOrderStatus(${orderId}, '${nextStatus}')">
+                onclick="window.updateOrderStatus(${orderId}, 'entregado')">
                 MARCAR ENTREGADO
             </button>`;
         } else {
@@ -92,22 +115,29 @@ function renderOrders(orders) {
         div.dataset.status = statusClass;
         div.style.display = 'flex';
 
+        let fechaFormateada = 'N/A';
+        if (order.fecha || order.fechaPedido || order.fecha_pedido) {
+            const fecha = order.fecha || order.fechaPedido || order.fecha_pedido;
+            fechaFormateada = new Date(fecha).toLocaleDateString('es-MX');
+        }
+
         div.innerHTML = `
             <div class="shipment-main">
                 <div class="shipment-product">
                     <img src="${DEFAULT_IMAGE}" alt="Pedido" class="shipment-image" onerror="this.src='${DEFAULT_IMAGE}'">
                     <div class="product-details">
                         <h3 class="product-name">Pedido #${orderId}</h3>
-                        <p class="product-description">Fecha: ${new Date(order.fecha).toLocaleDateString()}</p>
-                        <div class="product-quantity">Total: <strong>$${order.total}</strong></div>
+                        <p class="product-description">Fecha: ${fechaFormateada}</p>
+                        <div class="product-quantity">Total: <strong>$${order.total || '0.00'}</strong></div>
+                        <p style="font-size: 0.9em; color: #666;">Estado: ${estadoDB.toUpperCase()}</p>
                     </div>
                 </div>
                 
                 <div class="shipment-info">
-                    <h4 class="customer-name">${order.nombreUsuario}</h4>
+                    <h4 class="customer-name">${order.nombreUsuario || order.nombre_usuario || 'Cliente'}</h4>
                     <p class="shipping-address">
-                        ${order.direccionCompleta} <br>
-                        <strong>Tel:</strong> ${order.telefono || 'N/A'}
+                        ${order.direccionCompleta || order.direccion_completa || 'Dirección no disponible'} <br>
+                        <strong>Tel:</strong> ${order.telefono || order.telefonoContacto || 'N/A'}
                     </p>
                 </div>
             </div>
@@ -119,45 +149,32 @@ function renderOrders(orders) {
 
         container.appendChild(div);
     });
-
-    window.updateOrderStatus = updateOrderStatus;
 }
 
-
-async function updateOrderStatus(orderId, newStatus) {
+window.updateOrderStatus = async function(orderId, newStatus) {
     if (!confirm(`¿Estás seguro de cambiar el estado del Pedido #${orderId} a ${newStatus}?`)) {
         return;
     }
 
     try {
-        const response = await fetch(`${API_BASE_URL}/orders/${orderId}/status`, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ estado: newStatus })
-        });
+        console.log('♻️ Actualizando pedido:', orderId, 'a', newStatus);
 
-        if (!response.ok) {
-            let errorMessage = response.statusText;
-            try {
-                const errorData = await response.json();
-                errorMessage = errorData.message || errorMessage;
-            } catch (e) {
-            }
-            throw new Error(`Error al actualizar estado: ${errorMessage}`);
+        const result = await orderService.updateOrderStatus(orderId, newStatus);
+
+        console.log('✅ Resultado actualización:', result);
+
+        if (result.success) {
+            showNotification(`Estado del Pedido #${orderId} actualizado a ${newStatus} correctamente`, 'success');
+            await loadOrders();
+        } else {
+            throw new Error(result.error || 'Error al actualizar estado');
         }
 
-        alert(`Estado del Pedido #${orderId} actualizado a ${newStatus} correctamente.`);
-
-        await loadOrders();
-
     } catch (error) {
-        console.error('Error al actualizar el estado del pedido:', error);
-        alert(`Fallo en la actualización: ${error.message}`);
+        console.error('❌ Error al actualizar el estado del pedido:', error);
+        showNotification(`Fallo en la actualización: ${error.message}`, 'error');
     }
 }
-
 
 function filterShipments(status) {
     const items = document.querySelectorAll('.shipment-item');
@@ -185,4 +202,36 @@ function filterShipments(status) {
         p.style.padding = '20px';
         container.appendChild(p);
     }
+}
+
+function showNotification(message, type = 'success') {
+    const existing = document.querySelector('.notification-toast');
+    if (existing) existing.remove();
+
+    const notification = document.createElement('div');
+    notification.className = 'notification-toast';
+    const color = type === 'success' ? 'linear-gradient(135deg, #4CAF50 0%, #45a049 100%)' : 'linear-gradient(135deg, #e53935 0%, #c62828 100%)';
+
+    notification.style.cssText = `
+        position: fixed;
+        top: 90px;
+        right: 20px;
+        background: ${color};
+        color: white;
+        padding: 16px 28px;
+        border-radius: 10px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+        z-index: 3000;
+        font-size: 14px;
+        font-weight: bold;
+        transition: opacity 0.3s ease;
+    `;
+    notification.textContent = message;
+
+    document.body.appendChild(notification);
+
+    setTimeout(() => {
+        notification.style.opacity = '0';
+        setTimeout(() => notification.remove(), 300);
+    }, 3000);
 }
